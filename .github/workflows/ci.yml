@@ -1,0 +1,61 @@
+name: ci
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - name: Terraform fmt
+        run: terraform fmt -check
+      - name: Terraform init (no backend)
+        run: terraform init -backend=false
+      - name: Terraform validate
+        run: terraform validate
+
+  docker-build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to Docker Hub
+        if: ${{ secrets.DOCKERHUB_USERNAME && secrets.DOCKERHUB_TOKEN }}
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Log in to GHCR
+        if: ${{ secrets.GHCR_USERNAME && secrets.GHCR_TOKEN }}
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ secrets.GHCR_USERNAME }}
+          password: ${{ secrets.GHCR_TOKEN }}
+
+      - name: Build image
+        run: docker build -t devops-starter:ci ./app
+
+      - name: Tag & push (Docker Hub)
+        if: ${{ secrets.DOCKERHUB_USERNAME && secrets.DOCKERHUB_TOKEN }}
+        run: |
+          IMAGE=${{ secrets.DOCKERHUB_USERNAME }}/devops-starter:latest
+          docker tag devops-starter:ci $IMAGE
+          docker push $IMAGE
+
+      - name: Tag & push (GHCR)
+        if: ${{ secrets.GHCR_USERNAME && secrets.GHCR_TOKEN }}
+        run: |
+          IMAGE=ghcr.io/${{ github.repository_owner }}/devops-starter:latest
+          docker tag devops-starter:ci $IMAGE
+          docker push $IMAGE

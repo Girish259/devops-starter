@@ -1,0 +1,8 @@
+services:
+  web:
+    build: ./app
+    image: devops-starter:local
+    ports:
+      - "8080:8080"
+    environment:
+      - MESSAGE=Hello from docker-compose
